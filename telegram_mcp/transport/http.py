@@ -77,12 +77,14 @@ class ProtocolNegotiationMiddleware:
     def __init__(self, app: ASGIApp, mcp_instance: Any = None):
         self.app = app
         self.mcp_instance = mcp_instance
+        self.oauth_paths = getattr(getattr(app, "state", None), "telegram_oauth_paths", ())
         self.authenticated = os.getenv("TELEGRAM_MCP_HTTP_TOKEN") is not None or bool(
-            getattr(mcp_instance, "_token_verifier", None)
+            self.oauth_paths or getattr(mcp_instance, "_token_verifier", None)
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
+        # OAuth implements its own CORS and browser consent protections.
+        if scope["type"] != "http" or scope.get("path") in self.oauth_paths:
             await self.app(scope, receive, send)
             return
 
@@ -326,6 +328,8 @@ async def run_streamable_http_async(mcp_instance: Any) -> None:
         host=mcp_instance.settings.host,
         port=mcp_instance.settings.port,
         log_level=mcp_instance.settings.log_level.lower(),
+        # OAuth callbacks carry one-time authorization codes in the query string.
+        access_log=not bool(os.getenv("TELEGRAM_MCP_OAUTH_BASE_URL")),
     )
     server = uvicorn.Server(config)
     await server.serve()
