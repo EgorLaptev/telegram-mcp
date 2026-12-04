@@ -86,5 +86,5 @@ def github_oauth_from_env():
         ],
         token_endpoint_auth_method="client_secret_post",
         forward_resource=False,
-        enable_cimd=False,
+        enable_cimd=True,
     )
