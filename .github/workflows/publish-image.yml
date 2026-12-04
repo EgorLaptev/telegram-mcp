@@ -21,7 +21,8 @@ jobs:
           image="ghcr.io/egorlaptev/telegram-mcp:${GITHUB_SHA}"
           printf '\nEXPOSE 8080\n' >> Dockerfile
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build --platform linux/amd64 --target production \
+          docker build --platform linux/amd64 --target production --provenance=false \
             --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             -t "$image" .
           docker push "$image"
+          docker buildx imagetools inspect "$image"
