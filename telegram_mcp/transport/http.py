@@ -6,7 +6,8 @@ import logging
 import os
 from typing import Any, Optional
 
-from starlette.responses import JSONResponse, Response
+from starlette.requests import Request
+from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from telegram_mcp.media_links import MEDIA_ROUTE_PREFIX, UPLOAD_ROUTE_PREFIX
@@ -246,6 +247,10 @@ class ProtocolNegotiationMiddleware:
         await self.app(scope, receive, send_with_protocol_header)
 
 
+async def _health_response(_request: Request) -> PlainTextResponse:
+    return PlainTextResponse("OK\n")
+
+
 def patch_fastmcp_streamable_http() -> None:
     """Patch FastMCP.streamable_http_app to enforce MCP 2026-07-28 protocol negotiation."""
     try:
@@ -260,6 +265,8 @@ def patch_fastmcp_streamable_http() -> None:
             from telegram_mcp.transport.event_http import with_events
 
             app = original_streamable_http_app(self, *args, **kwargs)
+            app.add_route("/", _health_response, methods=["GET"])
+            app.add_route("/health", _health_response, methods=["GET"])
             return ProtocolNegotiationMiddleware(with_events(app, self), self)
 
         original_sse_app = FastMCP.sse_app
